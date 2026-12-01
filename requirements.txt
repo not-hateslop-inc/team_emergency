@@ -1,0 +1,15 @@
+beautifulsoup4>=4.13,<5
+requests>=2.32,<3
+pydantic>=2.12,<3
+python-dotenv>=1.1,<2
+openai>=2.0,<3
+streamlit>=1.50,<2
+openpyxl>=3.1,<4
+pymupdf>=1.26,<2
+playwright>=1.56,<2
+google-auth>=2.40,<3
+pytest>=8.4,<10
+mcp>=1.20,<2
+icalendar>=6,<8
+recurring-ical-events>=3,<4
+pywin32>=310; sys_platform == 'win32'

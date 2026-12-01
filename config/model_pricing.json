@@ -1,0 +1,21 @@
+{
+  "models": {
+    "gpt-6.1-terra": {
+      "input": 1.0,
+      "output": 5.0,
+      "cached_input": 0.05,
+      "cache_write_30m": 1.25,
+      "cache_write_12h": 2.5,
+      "source_url": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "verified_at": "2026-11-28",
+      "tier": "standard, short context; default 30m cache writes reserved at 1.25x input; missing write breakdown conservatively upper-bounded"
+    },
+    "text-embedding-3-small": {
+      "input": 0.02,
+      "output": 0.0,
+      "source_url": "https://developers.openai.com/api/docs/models/text-embedding-3-small",
+      "verified_at": "2026-11-27"
+    }
+  },
+  "note": "Prices per million tokens. Unknown models block paid calls. Update against official pricing before running."
+}

@@ -1,0 +1,1 @@
+{"servers": {"notion": {"enabled": false, "transport": "http", "url_env": "NOTION_MCP_URL", "read_only_tools": []}}}

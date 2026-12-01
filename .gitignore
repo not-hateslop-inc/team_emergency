@@ -1,0 +1,29 @@
+# API Keys
+.env
+.env.*
+!.env.example
+
+# Authentication
+credentials/
+secrets/
+token.json
+*service-account*.json
+*client_secret*.json
+
+# Collected Data
+data/
+outputs/
+logs/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Additional local artifacts
+*oauth_token*.json
+.playwright/
+env
+.coverage
+htmlcov/
