@@ -71,6 +71,14 @@ def render():
     state=None
     if rid:
         store.run_id=rid;state=store.load_run()
+    from frontend.automation_workspace import PAGES
+    with st.sidebar:
+        page=st.radio('작업 공간',PAGES,key='company_workspace_page')
+    if page!='업무 핸드북':
+        store.db.close()
+        from frontend.automation_workspace import render as render_automation
+        render_automation(settings,rid,page)
+        return
     groups=department_groups(state)
     render_navigation(groups)
     st.markdown('<div id="company-home" class="breadcrumb">워크스페이스 <span> / &nbsp; 회사 업무</span></div>',unsafe_allow_html=True)

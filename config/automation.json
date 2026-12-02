@@ -1,0 +1,18 @@
+{
+  "version": "1",
+  "weights": {"technical": 0.30, "quality": 0.25, "economic": 0.20, "risk_control": 0.15, "integration": 0.10},
+  "thresholds": {"full": 80, "hybrid": 60, "partial": 40},
+  "rubric": {
+    "technical": ["digital_input", "accessible_input", "structured_input", "clear_procedure", "explicit_decisions", "repeatability", "rules_applicable", "llm_applicable", "tool_support", "no_physical_action", "verifiable_output", "human_judgment_resolved"],
+    "quality": ["minimum_accuracy_defined", "acceptable_errors_defined", "output_contract", "reference_results", "automatic_validation", "human_review_plan", "exceptions_covered", "nondeterminism_control"],
+    "economic": ["baseline_cost_known", "volume_known", "target_cost_known", "management_cost_known"],
+    "risk_control": ["privacy_control", "policy_control", "financial_control", "permission_control", "external_write_control", "hallucination_control", "completeness_control", "approval_control", "recovery_control"],
+    "integration": ["tools_available", "permissions_available", "input_contract", "output_integration"]
+  },
+  "score_anchors": {"0": "Documented requirement cannot be met", "50": "Documented partial support with stated limits", "100": "Documented support of this criterion; not a performance guarantee"},
+  "risk_direction": "Higher risk_control score means stronger controls, not greater danger",
+  "pilot_min_cases": 30,
+  "bootstrap_samples": 1000,
+  "max_parallel_tools": 3,
+  "max_workflow_steps": 32
+}

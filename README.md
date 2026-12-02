@@ -1,10 +1,42 @@
 # Autonomous Organizational Intelligence Engine
 
+## 현재 사용자 화면 — 저장 자료 자동 분석
+
+작업 공간은 **업무 핸드북 / 전환 현황 / 자동화 평가 / 업무 실행 / 업무 비교 / 기업 분석 보고서**입니다. 번호·개발용 데이터 입력·실행 명세 입력을 제거했습니다. 부서와 업무를 고르거나 **전체 분석 실행**을 누르면 기존 자료로 판정·실행·비교·최종 보고서가 연결됩니다. 입력할 코드는 없습니다.
+
+```powershell
+.\.venv\Scripts\python.exe tools/complete_company_results.py
+.\.venv\Scripts\python.exe tools/validate_guided_mvp.py
+.\.venv\Scripts\python.exe -m streamlit run frontend/app.py --server.address 127.0.0.1
+```
+
+모든 업무는 현재 기준 O/X와 최종 수행 방식을 가집니다. 업무 전체 판정과 일부 보조 활동 판정을 구분합니다. 시간·인건비를 발명하지 않으며, 기록된 작업량과 실제 도구 실행시간을 비교합니다. 외부 기업의 절감률을 현재 회사에 대입하지 않습니다. 자세한 평가 원칙은 [운영 판정과 조사 자료](docs/research_and_operating_policy.md)를 확인하세요. 아래 확장 초기 설명은 개발 이력이며 현재 일반 사용자 화면에는 적용하지 않습니다.
+
+현재 저장 자료 검증: 업무 22개·활동 433개 판정, 일부 활동 자동화 19개·사람 수행 유지 3개, 연결된 실행 80개 범위 검사 통과. 전체 테스트 163개와 실제 화면의 재무 업무 실행 버튼을 검증했습니다. [현재 화면과 결과 검증](docs/guided_validation.md).
+
+## STEP 04–07 초기 확장 이력 (2026-12-02)
+
+기존 업무 핸드북과 STEP 01–03을 유지하고 사이드바에 **전환 현황 / 자동화 사전 평가 / 업무 도구 실행 / 측정과 비교 실험 / 조직 시나리오**를 추가했습니다. 화면 조회는 유료 AI를 호출하지 않습니다. 최신 업무 버전 연결은 기존 결과를 읽으며 재수집·재정의를 하지 않습니다.
+
+```powershell
+.\.venv\Scripts\python.exe tools/automation_mvp.py sync
+.\.venv\Scripts\python.exe tools/automation_mvp.py demonstrate
+.\.venv\Scripts\python.exe tools/automation_mvp.py status
+.\.venv\Scripts\python.exe tools/automation_mvp.py export --format markdown
+.\.venv\Scripts\python.exe -m streamlit run frontend/app.py --server.address 127.0.0.1
+```
+
+`demonstrate`는 저장된 자료로 교육 자료 점검·재무 열 합계/누락/중복 후보 검사·인수인계 체크리스트·일정 집계를 실행합니다. 원본을 변경하거나 외부 자료를 다시 수집하지 않습니다. 결정론적 보조 도구이며 업무 전체의 AI 대체 효과를 검증한 결과가 아닙니다. 실측 인간 기록·단가·운영비가 없어 실제 비교 절감률과 기업 전체 필요 인력은 미확인입니다. 원래 유료 Run의 `WAITING_FOR_BUDGET`은 그대로 유지합니다.
+
+신규 DB는 기존 SQLite에 FK와 migration을 가진 extension records/links 및 21개 typed view로 추가합니다. 원본 backup은 `data/backups/step04_07/knowledge_before.sqlite`이며 원본·인증·출력 제외 정책은 유지됩니다. 예산 대기 중에도 로컬 개발·계산·테스트는 가능합니다.
+
+상세: [구조](docs/architecture.md), [측정 방법과 입력 형식](docs/measurement_methodology.md), [구현 상태](docs/implementation_status.md), [검증](docs/validation_report.md), [리소스](docs/resource_usage.md).
+
 공개 Root Notion URL에서 자료를 모으고 부서별 업무를 자동 정의하는 Python MVP입니다. 현재 핵심은 업무의 자동 통합·분리·재결합과 결과 열람입니다. 전체 회사의 전수 수집·분석 완료를 주장하지 않습니다.
 
-## 현재 MVP 화면
+## 업무 핸드북 화면
 
-`http://127.0.0.1:8501`에는 **데이터 수집**과 **정의된 업무 보기** 두 버튼만 표시합니다. 수집 버튼은 기존 자료를 재사용하며 제한된 수집과 업무 정리를 백그라운드에서 수행합니다. 사용자가 업무를 골라 합치거나 나눌 필요가 없습니다. 시스템이 활동 단위로 업무를 나누고 다른 업무의 일부·전체와 다시 결합하며, 바뀐 업무만 재작성하고 독립 검토합니다. 교체안의 검토가 끝나기 전에는 기존 결과를 유지합니다.
+업무 핸드북에는 **데이터 수집**과 **정의된 업무 보기** 두 버튼을 표시합니다. 수집 버튼은 기존 자료를 재사용하며 제한된 수집과 업무 정리를 백그라운드에서 수행합니다. 사용자가 업무를 골라 합치거나 나눌 필요가 없습니다. 시스템이 활동 단위로 업무를 나누고 다른 업무의 일부·전체와 다시 결합하며, 바뀐 업무만 재작성하고 독립 검토합니다. 교체안의 검토가 끝나기 전에는 기존 결과를 유지합니다.
 
 부서별 업무명을 클릭하면 **정의 항목 / 업무 내용** 표가 열립니다. 업무 ID, 업무명, 업무 목적, 수행 주체, 발생 조건, 입력 데이터, 수행 과정, 판단 기준, 예외 상황, 결과물, 결과물 사용 주체, 업무 빈도, 소요 시간, 근거 자료명 등 14개 항목을 제공합니다. 원문에 없는 시간·빈도·판단 조건은 **확인 필요**로 남깁니다. 원문 인용과 링크는 내부에 보존하고 이 화면에서는 표시하지 않습니다. 결과를 보는 동작은 유료 API를 호출하지 않습니다.
 
