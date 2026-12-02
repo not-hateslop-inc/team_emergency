@@ -27,3 +27,26 @@ __pycache__/
 env
 .coverage
 htmlcov/
+
+.venv-local/
+
+# Local credentials and databases
+.streamlit/secrets.toml
+.ssh/
+*.pem
+*.p12
+*.pfx
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+
+# Local editor and test artifacts
+.vscode/
+.idea/
+.venv-*/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/

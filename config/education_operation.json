@@ -1,0 +1,8 @@
+{
+  "start": "10:00",
+  "end": "18:00",
+  "timezone": "Asia/Seoul",
+  "session_ids": ["EDU-2026-H1-11", "EDU-2026-H1-12"],
+  "basis": "팀이 정한 시연용 교육시간 (Notion에서 확인한 공식 시각 아님)",
+  "decided_on": "2026-11-30"
+}

@@ -10,6 +10,7 @@ from knowledge_engine.storage import Store
 from knowledge_engine.mvp_jobs import start_collection,read_job
 from frontend.task_table import clean_text,standard_rows,table_html
 from knowledge_engine.standard_profiles import task_signature
+from frontend.education_ui import render_education
 
 
 def display_text(value):
@@ -45,7 +46,7 @@ def render_department_cards(groups):
     st.markdown('<div class="department-grid">'+''.join(cards)+'</div>',unsafe_allow_html=True)
 
 
-def render_tasks(state):
+def render_tasks(state, store=None):
     tasks=state.get('tasks',[]) if state else []
     if not tasks:
         st.info('아직 정의된 업무가 없습니다. 데이터를 수집하면 업무를 자동으로 정리합니다.')
@@ -61,6 +62,7 @@ def render_tasks(state):
                 saved=state.get('standard_task_profiles',{}).get(task['task_id'],{})
                 profile=saved.get('result',{}) if saved.get('task_signature')==task_signature(task) else {}
                 st.markdown(table_html(standard_rows(task,profile)),unsafe_allow_html=True)
+                if store is not None:render_education(task,store)
 
 
 def render():
@@ -111,7 +113,7 @@ def render():
     st.divider()
     if groups:
         render_department_cards(groups)
-        render_tasks(state)
+        render_tasks(state,store)
     else:st.caption('데이터를 수집하면 업무를 자동으로 정리합니다.')
     st.markdown('<div class="page-foot">회사 업무 핸드북 &nbsp;·&nbsp; 현재 저장된 자료를 바탕으로 정리한 업무입니다.</div>',unsafe_allow_html=True)
     store.db.close()

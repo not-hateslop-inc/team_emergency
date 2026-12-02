@@ -13,7 +13,9 @@ from knowledge_engine.requests_control import RequestController,RequestDeferred,
 def context(tmp_path):
     price=tmp_path/'price.json';price.write_text(json.dumps({'models':{'test':{'input':1,'output':2,'source_url':'https://example.com','verified_at':'2026-11-27'}}}))
     env=tmp_path/'.env';env.write_text('OPENAI_API_KEY=fixture-test-secret\nOPENAI_MODEL=test\nOPENAI_REASONING_EFFORT=medium\n')
-    s=Settings(env,{'SQLITE_PATH':str(tmp_path/'db.sqlite'),'DATA_DIR':str(tmp_path/'data'),
+    # Keep real or empty process credentials from overriding this offline fixture.
+    s=Settings(env,{'OPENAI_API_KEY':'fixture-test-secret','LLM_API_KEY':'',
+        'SQLITE_PATH':str(tmp_path/'db.sqlite'),'DATA_DIR':str(tmp_path/'data'),
         'OUTPUT_DIR':str(tmp_path/'outputs'),'MODEL_PRICING_PATH':str(price),'ALLOW_EXTERNAL_LLM_PROCESSING':'false',
         'MAX_LLM_CALLS_PER_RUN':'100','MAX_TOTAL_TOKENS_PER_RUN':'1000000','MAX_API_COST_USD_PER_RUN':'10'})
     store=Store(s,'test');clock=[1800000000.0]
