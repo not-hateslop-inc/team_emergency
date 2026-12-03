@@ -18,7 +18,9 @@ def action(settings,kind,workspace,task_id,identity=None):
     repo=Repository(settings)
     try:
         if kind=='select':
-            flow.select_scenario(repo,workspace,task_id,st.session_state['human_case_'+task_id])
+            case=st.session_state['human_case_'+task_id]
+            planning={key:st.session_state.get('plan_'+task_id+'_'+case+'_'+key,costs.PLAN_PRESETS[case][key]) for key in costs.PLAN_LABELS}
+            flow.select_scenario(repo,workspace,task_id,case,planning)
             go(STAGES[1])
         elif kind=='evaluate':flow.evaluate(repo,workspace,task_id)
         elif kind=='review':
@@ -99,7 +101,15 @@ def show_simulation(scenario):
     st.markdown('**이 설정으로 계산한 한 건의 비교**')
     st.table(costs.comparison_rows(result))
     st.info(costs.conclusion(result))
-    st.caption('인건비 = 사람 활동시간 ÷ 60 × 시간당 인건비. 총비용 = 인건비 + 건당 도구·API·운영비. 모든 금액은 임의의 원화 가정이며 실제 모델 요금·청구액이 아닙니다. 초기 개발·도입·교육 비용과 품질 차이는 포함하지 않습니다. 프로그램 실행시간은 사람 활동시간에 더하지 않습니다.')
+    if scenario.get('planning'):
+        analysis=costs.plan_analysis(assumptions,scenario['planning'])
+        st.markdown('**월간 경제성·품질 가정 분석**')
+        st.table(costs.planning_rows(scenario['planning']))
+        st.table(costs.analysis_rows(analysis))
+        st.info(costs.analysis_conclusion(analysis))
+        if not analysis['quality_gate_passed']:st.warning('가정한 최초 검수 통과율이 최소 기준에 미달합니다. 경제성이 좋아도 도입 권고를 내리지 않습니다.')
+        st.caption('최초 검수 탈락률 × 탈락 건 추가 수정시간을 건당 평균 추가 시간과 비용에 반영합니다. 위 기본 시간은 통상 준비·검수·조정이고, 여기의 탈락 건 수정은 추가 작업입니다. 반복 수정·재시도 API 비용은 별도 추정하지 않으며 건당 API·운영비 가정에 포함해야 합니다. 수정 후 정확도는 미측정입니다. 회수 시점은 월간 효과가 일정하다는 가정이며 실제 급여 지출 감소·인력 감축을 뜻하지 않습니다.')
+    st.caption('인건비 = 사람 활동시간 ÷ 60 × 시간당 인건비. 총비용 = 인건비 + 건당 도구·API·운영비. 모든 금액은 임의의 원화 가정이며 실제 모델 요금·청구액이 아닙니다. 월간 분석에는 초기비용·유지비·추가 수정 가정을 반영합니다. 프로그램 실행시간은 사람 활동시간에 더하지 않습니다.')
 
 
 def scenario_step(repo,workspace,tid,current):
@@ -110,7 +120,16 @@ def scenario_step(repo,workspace,tid,current):
                '도구 사용 시 사람 준비·검수(가정)':str(s['assisted_minutes'])+'분'} for s in flow.SCENARIOS.values()])
     default=list(flow.SCENARIOS).index(current['payload']['scenario_id']) if current else 0
     selected_case=st.radio('사람 수행 예시',list(flow.SCENARIOS),index=default,format_func=lambda k:flow.SCENARIOS[k]['label'],key='human_case_'+tid)
-    show_simulation(flow.SCENARIOS[selected_case])
+    defaults=(current['payload']['scenario'].get('planning') if current and current['payload']['scenario_id']==selected_case else None) or costs.PLAN_PRESETS[selected_case]
+    with st.expander('월간 경제성·품질 설정 바꾸기',expanded=True):
+        st.caption('모두 설명용 가정입니다. 수정 후 아래 ‘이 예시로 검토 시작’을 누르면 함께 저장합니다.')
+        planning={}
+        for key,label in costs.PLAN_LABELS.items():
+            options={'min_value':0,'step':1,'value':int(defaults[key])} if key=='monthly_volume' else {'min_value':0.0,'step':1.0,'value':float(defaults[key])}
+            if key.endswith('_percent'):options['max_value']=100.0
+            planning[key]=st.number_input(label,key='plan_'+tid+'_'+selected_case+'_'+key,**options)
+    preview={**flow.SCENARIOS[selected_case],'planning':planning}
+    show_simulation(preview)
     st.caption('위 설정은 선택 미리보기입니다. 아래 버튼을 눌러야 평가에 사용할 조건으로 저장됩니다.')
     if current:st.caption('현재 저장된 선택: '+current['payload']['scenario']['label'])
     st.button('이 예시로 검토 시작',key='select_human_case',type='primary',on_click=action,args=(repo.settings,'select',workspace,tid))
@@ -159,11 +178,22 @@ def trial_step(repo,decision,trial):
         args=(repo.settings,'execute',decision['workspace'],d['task_id'],decision['id']))
 
 
+def show_final(report):
+    decision=report.get('final_recommendation')
+    if not decision:return
+    st.subheader('최종 권고: '+decision['label'])
+    st.caption('선택한 보조 활동의 가정 분석과 시험 상태에 대한 권고입니다. 업무 전체의 무인 처리를 뜻하지 않습니다.')
+    for reason in decision['reasons']:st.write('• '+reason)
+    st.markdown('**사람이 계속 맡을 일**')
+    for item in report.get('human_remaining',[]):st.write('• '+item)
+
+
 def comparison_step(repo,assessment,decision,trial):
     st.subheader('4. 가정과 실제 시험 결과를 구분해서 비교합니다')
     if not trial:st.info('아직 시험하지 않았습니다. 시험 실행 단계에서 명시적으로 실행하세요.');return
     report=flow.trial_report(repo,trial['id']);c=report['comparison'] or {};e=report['expected_effect']
     if trial['status']!='COMPLETE':st.warning('시험 결과가 미완료·실패 또는 검토 필요 상태입니다. 자동화 성공으로 계산하지 않습니다.')
+    show_final(report)
     show_simulation(report['human_scenario']['scenario'])
     st.markdown('**별도로 확인한 실제 시험 결과**')
     st.table([{'항목':'수동 사람 활동시간','실행 전 가정':minute(e['manual_human_seconds']),'실행 후 실측':'미측정'},
@@ -191,6 +221,7 @@ def company_reports(repo,workspace,tasks):
         by_id={t['id']:t for t in trials}
         identity=st.selectbox('검토·시험 보고서',list(by_id),format_func=lambda k:by_id[k]['created_at']+' · '+by_id[k]['payload']['capability'])
         report=flow.trial_report(repo,identity);st.subheader(report['task_name']);st.write('선택 작업: '+report['selected_activity'])
+        show_final(report)
         show_simulation(report['human_scenario']['scenario'])
         st.caption('위 결론은 저장된 가정의 분석입니다. 실제 시험 결과와 함께 보고서에서 확인할 수 있습니다.')
         report_download(repo,by_id[identity],'company_trial_'+identity)

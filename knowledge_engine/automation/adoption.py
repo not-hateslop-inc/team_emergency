@@ -1,5 +1,6 @@
 """Evaluate -> review expected effects -> explicitly execute one selected bounded activity."""
 import math
+from copy import deepcopy
 from pathlib import Path
 from .repository import signature
 from .snapshots import sync
@@ -22,13 +23,17 @@ SCENARIOS={
 for _key,_scenario in SCENARIOS.items():
     _scenario['assumptions']=costs.PRESETS[_key].copy()
     _scenario['simulation']=costs.calculate(_scenario['assumptions'])
+    _scenario['planning']=costs.PLAN_PRESETS[_key].copy()
 
 
-def select_scenario(repo,workspace,task_id,scenario_id):
+def select_scenario(repo,workspace,task_id,scenario_id,planning=None):
     if scenario_id not in SCENARIOS:raise ValueError('제공된 세 가지 사람 수행 예시 중 하나를 선택하세요')
+    scenario=deepcopy(SCENARIOS[scenario_id])
+    if planning is not None:scenario['planning']=dict(planning)
+    scenario['plan_analysis']=costs.plan_analysis(scenario['assumptions'],scenario['planning'])
     version=input_version(repo,workspace,task_id)
     return repo.put('human_scenarios',workspace,{'task_id':task_id,'scenario_id':scenario_id,
-        'scenario':SCENARIOS[scenario_id],'input_version':version,'basis':'SIMULATED',
+        'scenario':scenario,'input_version':version,'basis':'SIMULATED',
         'company_observation':False,'human_performed':False,'selected_at':now()},
         key=[task_id,version,scenario_id,now()])
 
@@ -40,13 +45,9 @@ def current_scenario(repo,workspace,task_id):
 
 
 def recommend(scenario,supported):
-    difference=scenario['manual_minutes']-scenario['assisted_minutes']
-    if not supported:return {'mode':'HUMAN_ONLY','reason':'현재 자료와 도구로 시험할 수 있는 보조 작업이 없습니다.'}
-    if difference<=0 or scenario['judgment']=='high' or scenario.get('simulation',{}).get('difference_krw',1)<=0:
-        return {'mode':'HUMAN_ONLY','reason':'가정상 검토 부담이나 사람 판단의 필요성이 커서 사람 수행을 우선 권고합니다.'}
-    if scenario['judgment']=='low':
-        return {'mode':'MOSTLY_AUTOMATED_ACTIVITY','reason':'명확한 규칙과 작은 검수 부담을 가정하면 선택한 자료 처리 활동의 대부분을 자동화할 여지가 있습니다.'}
-    return {'mode':'HUMAN_TOOL_HYBRID','reason':'반복 처리를 도구에 맡기고 검수·판단은 사람이 수행하는 협업을 권고합니다.'}
+    decision=costs.verdict(scenario,supported)
+    modes={'HUMAN_ONLY':'HUMAN_ONLY','EXPAND_CANDIDATE':'MOSTLY_AUTOMATED_ACTIVITY','PARTIAL_AUTOMATION':'HUMAN_TOOL_HYBRID'}
+    return {'mode':modes[decision['mode']],'reason':' '.join(decision['reasons'])}
 
 
 def input_version(repo,workspace,task_id):
@@ -126,6 +127,9 @@ def save_decision(repo,assessment_id,capability,manual_minutes,assisted_minutes,
     if selected.get('assumptions'):
         effect['simulation']=costs.calculate(selected['assumptions'])
         effect['assumptions']=selected['assumptions']
+        if selected.get('planning'):
+            effect['planning']=selected['planning']
+            effect['plan_analysis']=costs.plan_analysis(selected['assumptions'],selected['planning'])
     payload={'task_id':a['payload']['task_id'],'assessment_id':a['id'],'capability':capability,
         'target':targets[0],'expected_effect':effect,'note':op.mask(note.strip(),repo.settings),'confirmed':True,
         'review_input_version':a['payload']['review_input_version'],'reviewed_at':now(),
@@ -194,6 +198,9 @@ def trial_report(repo,trial_id):
         'review_note':decision['payload']['note'],'expected_effect':decision['payload']['expected_effect'],
         'trial':trial['payload'],'trial_id':trial['id'],'trial_status':trial['status'],'created_at':trial['created_at'],
         'simulation':decision['payload']['expected_effect'].get('simulation'),
+        'final_recommendation':costs.verdict(a['payload']['scenario_snapshot']['scenario'],
+            bool(a['payload']['prototype_targets']),trial['status']=='COMPLETE'),
+        'human_remaining':list(dict.fromkeys(a['payload']['human_remaining']+[decision['payload']['target']['human_remaining']])),
         'comparison':comparison,'historical_selection':historical,'whole_task_automated':False,
         'actual_human_time':None,'actual_labor_saving':None,'actual_cost_saving':None,'fte_saving':None},repo.settings)
 
@@ -209,11 +216,21 @@ def report_html(report):
         ('출력 범위 검사','선택한 자료·출력 규칙',str(c.get('validated_executions',0))+' / '+str(c.get('attempted_executions',0)))]
     simulation=expectation.get('simulation');assumptions=expectation.get('assumptions')
     simulation_html=''
+    recommendation=report.get('final_recommendation')
+    if recommendation:
+        simulation_html='<h3>최종 권고 · 가정과 선택 시험의 결론</h3><p>'+e(recommendation['label'])+'</p><ul>'+''.join('<li>'+e(reason)+'</li>' for reason in recommendation['reasons'])+'</ul>'
+        simulation_html+='<h3>사람이 계속 맡을 일</h3><ul>'+''.join('<li>'+e(item)+'</li>' for item in report.get('human_remaining',[]))+'</ul>'
     if simulation and assumptions:
-        simulation_html='<h3>전체 가정 비교 · 건당 KRW</h3><p>'+e(costs.conclusion(simulation))+'</p>'
+        simulation_html+='<h3>전체 가정 비교 · 건당 KRW</h3><p>'+e(costs.conclusion(simulation))+'</p>'
         for table_rows in (costs.settings_rows(assumptions),costs.comparison_rows(simulation)):
             simulation_html+='<table><tr>'+''.join('<th>'+e(k)+'</th>' for k in table_rows[0])+'</tr>'+''.join('<tr>'+''.join('<td>'+e(v)+'</td>' for v in row.values())+'</tr>' for row in table_rows)+'</table>'
-        simulation_html+='<p>인건비 = 사람 활동시간 ÷ 60 × 시간당 인건비. 총비용 = 인건비 + 건당 도구·API·운영비. 모든 금액은 설명용 가정이며 실제 청구액이 아닙니다. 도입·개발·교육 초기비용 및 품질 차이는 포함하지 않습니다.</p>'
+        if expectation.get('planning'):
+            planning=expectation['planning'];analysis=costs.plan_analysis(assumptions,planning)
+            simulation_html+='<h3>월간 경제성·품질 가정</h3><p>'+e(costs.analysis_conclusion(analysis))+'</p>'
+            for table_rows in (costs.planning_rows(planning),costs.analysis_rows(analysis)):
+                simulation_html+='<table><tr>'+''.join('<th>'+e(k)+'</th>' for k in table_rows[0])+'</tr>'+''.join('<tr>'+''.join('<td>'+e(v)+'</td>' for v in row.values())+'</tr>' for row in table_rows)+'</table>'
+            simulation_html+='<p>검수 탈락률 × 탈락 건 추가 수정시간을 건당 평균 추가 시간에 반영합니다. 통과율은 최초 검수의 가정이며 수정 후 정확도를 측정한 값이 아닙니다. 인건비 환산 효과는 실제 현금 지출 감소나 감축 인원을 뜻하지 않습니다.</p>'
+        simulation_html+='<p>인건비 = 사람 활동시간 ÷ 60 × 시간당 인건비. 총비용 = 인건비 + 건당 도구·API·운영비. 모든 금액은 설명용 가정이며 실제 청구액이 아닙니다. 월간 분석에는 초기비용·고정 유지비·추가 수정 가정을 반영합니다. 실제 품질과 비용은 별도 검증 대상입니다.</p>'
     return ('<!doctype html><html lang="ko"><meta charset="utf-8"><title>검토 후 시험 실행 보고서</title>'
         '<style>body{font-family:Malgun Gothic,sans-serif;max-width:1000px;margin:40px auto;padding:20px;line-height:1.7}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:12px;text-align:left}pre{white-space:pre-wrap}</style>'
         '<h1>검토 후 시험 실행 보고서</h1><h2>'+e(report['task_name'])+'</h2><p>선택 활동: '+e(report['selected_activity'])+'</p>'

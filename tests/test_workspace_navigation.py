@@ -117,3 +117,17 @@ def test_example_click_immediately_shows_full_settings_without_saving(system,mon
         assert any('이 가정' in i.value for i in app.info)
     assert not repo.list('fixture','human_scenarios')
     assert not repo.list('fixture','execution_results')
+
+
+def test_edit_planning_is_saved_and_quality_gates_recommendation(system,monkeypatch):
+    repo,_,state=system;support_library(repo,state);tid=state['tasks'][0]['task_id']
+    app=app_for(repo,monkeypatch);app.button(key='task_review_'+tid).click().run()
+    app.radio(key='human_case_'+tid).set_value('automation_favored').run()
+    app.number_input(key='plan_'+tid+'_automation_favored_monthly_volume').set_value(40).run()
+    app.number_input(key='plan_'+tid+'_automation_favored_assisted_pass_percent').set_value(70.0).run()
+    assert not repo.list('fixture','human_scenarios') and not repo.list('fixture','execution_results')
+    press(app,'이 예시로 검토 시작');press(app,'자동화 가능성 평가하기')
+    a=flow.current_assessment(repo,'fixture',tid)
+    assert a['payload']['scenario_snapshot']['scenario']['planning']['monthly_volume']==40
+    assert a['payload']['scenario_recommendation']['mode']=='HUMAN_ONLY'
+    assert not repo.list('fixture','execution_results')
