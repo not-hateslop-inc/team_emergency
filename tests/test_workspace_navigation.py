@@ -104,3 +104,16 @@ def test_legacy_execution_report_is_history_not_new_adoption(system,monkeypatch)
     assert not app.exception and any('새 흐름에서 완료된 시험이 없습니다' in x.value for x in app.info)
     assert any(x.label=='이전 자동 실행 방식의 저장 보고서' for x in app.expander)
     assert not repo.list('fixture','adoption_trials')
+
+
+def test_example_click_immediately_shows_full_settings_without_saving(system,monkeypatch):
+    repo,_,state=system;tid=state['tasks'][0]['task_id'];app=app_for(repo,monkeypatch)
+    app.button(key='task_review_'+tid).click().run()
+    for key,cost in [('human_favored','10,600원'),('automation_favored','1,900원'),('hybrid','5,600원')]:
+        app.radio(key='human_case_'+tid).set_value(key).run()
+        assert not app.exception
+        tables=' '.join(str(t.value.to_dict()) for t in app.table)
+        assert cost in tables and '사람 결과 검수' in tables and 'API 비용' in tables
+        assert any('이 가정' in i.value for i in app.info)
+    assert not repo.list('fixture','human_scenarios')
+    assert not repo.list('fixture','execution_results')

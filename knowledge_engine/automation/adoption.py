@@ -5,6 +5,7 @@ from .repository import signature
 from .snapshots import sync
 from . import operational as op
 from .workflow import implementation_version
+from . import scenario_costs as costs
 from knowledge_engine.storage import now
 from knowledge_engine.run_lock import RunLock
 
@@ -17,6 +18,10 @@ SCENARIOS={
     'hybrid':{'label':'사람·자동화 협업이 적절한 가정','manual_minutes':30,'assisted_minutes':10,'judgment':'medium',
         'description':'반복 처리는 도구가 맡고 결과 검수·판단은 사람이 수행하는 경우를 가정합니다.'},
 }
+
+for _key,_scenario in SCENARIOS.items():
+    _scenario['assumptions']=costs.PRESETS[_key].copy()
+    _scenario['simulation']=costs.calculate(_scenario['assumptions'])
 
 
 def select_scenario(repo,workspace,task_id,scenario_id):
@@ -37,7 +42,7 @@ def current_scenario(repo,workspace,task_id):
 def recommend(scenario,supported):
     difference=scenario['manual_minutes']-scenario['assisted_minutes']
     if not supported:return {'mode':'HUMAN_ONLY','reason':'현재 자료와 도구로 시험할 수 있는 보조 작업이 없습니다.'}
-    if difference<=0 or scenario['judgment']=='high':
+    if difference<=0 or scenario['judgment']=='high' or scenario.get('simulation',{}).get('difference_krw',1)<=0:
         return {'mode':'HUMAN_ONLY','reason':'가정상 검토 부담이나 사람 판단의 필요성이 커서 사람 수행을 우선 권고합니다.'}
     if scenario['judgment']=='low':
         return {'mode':'MOSTLY_AUTOMATED_ACTIVITY','reason':'명확한 규칙과 작은 검수 부담을 가정하면 선택한 자료 처리 활동의 대부분을 자동화할 여지가 있습니다.'}
@@ -55,7 +60,8 @@ def input_version(repo,workspace,task_id):
     return signature({'task':task,'profiles':state.get('standard_task_profiles',{}),'reviews':state.get('reviews',{}),
         'groups':state.get('task_groups',[]),'redirects':state.get('task_group_redirects',{}),'signals':signals,
         'sources':sources,'policy':op.policy(),'tools':implementation_version(),'analysis':op.analysis_version(),
-        'review_code':Path(__file__).read_text(encoding='utf-8')})
+        'review_code':Path(__file__).read_text(encoding='utf-8'),
+        'scenario_cost_code':Path(costs.__file__).read_text(encoding='utf-8')})
 
 
 def records(repo,workspace,kind):
@@ -117,6 +123,9 @@ def save_decision(repo,assessment_id,capability,manual_minutes,assisted_minutes,
     if (manual_minutes,assisted_minutes,basis)!=(selected['manual_minutes'],selected['assisted_minutes'],'SIMULATED'):
         raise ValueError('선택한 사람 수행 예시와 기대효과 조건이 다릅니다')
     effect=expected_effect(manual_minutes,assisted_minutes,basis)
+    if selected.get('assumptions'):
+        effect['simulation']=costs.calculate(selected['assumptions'])
+        effect['assumptions']=selected['assumptions']
     payload={'task_id':a['payload']['task_id'],'assessment_id':a['id'],'capability':capability,
         'target':targets[0],'expected_effect':effect,'note':op.mask(note.strip(),repo.settings),'confirmed':True,
         'review_input_version':a['payload']['review_input_version'],'reviewed_at':now(),
@@ -184,6 +193,7 @@ def trial_report(repo,trial_id):
         'recommendation':a['payload']['scenario_recommendation'],'selected_activity':decision['payload']['target']['label'],
         'review_note':decision['payload']['note'],'expected_effect':decision['payload']['expected_effect'],
         'trial':trial['payload'],'trial_id':trial['id'],'trial_status':trial['status'],'created_at':trial['created_at'],
+        'simulation':decision['payload']['expected_effect'].get('simulation'),
         'comparison':comparison,'historical_selection':historical,'whole_task_automated':False,
         'actual_human_time':None,'actual_labor_saving':None,'actual_cost_saving':None,'fte_saving':None},repo.settings)
 
@@ -197,13 +207,20 @@ def report_html(report):
         ('도구 사용 시 사람 시간',minute(expectation['assisted_human_seconds']),'미측정'),
         ('프로그램 실행시간','실행 전 미측정','미측정' if c.get('ai_seconds') is None else f"{c['ai_seconds']:.2f}초"),
         ('출력 범위 검사','선택한 자료·출력 규칙',str(c.get('validated_executions',0))+' / '+str(c.get('attempted_executions',0)))]
+    simulation=expectation.get('simulation');assumptions=expectation.get('assumptions')
+    simulation_html=''
+    if simulation and assumptions:
+        simulation_html='<h3>전체 가정 비교 · 건당 KRW</h3><p>'+e(costs.conclusion(simulation))+'</p>'
+        for table_rows in (costs.settings_rows(assumptions),costs.comparison_rows(simulation)):
+            simulation_html+='<table><tr>'+''.join('<th>'+e(k)+'</th>' for k in table_rows[0])+'</tr>'+''.join('<tr>'+''.join('<td>'+e(v)+'</td>' for v in row.values())+'</tr>' for row in table_rows)+'</table>'
+        simulation_html+='<p>인건비 = 사람 활동시간 ÷ 60 × 시간당 인건비. 총비용 = 인건비 + 건당 도구·API·운영비. 모든 금액은 설명용 가정이며 실제 청구액이 아닙니다. 도입·개발·교육 초기비용 및 품질 차이는 포함하지 않습니다.</p>'
     return ('<!doctype html><html lang="ko"><meta charset="utf-8"><title>검토 후 시험 실행 보고서</title>'
         '<style>body{font-family:Malgun Gothic,sans-serif;max-width:1000px;margin:40px auto;padding:20px;line-height:1.7}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:12px;text-align:left}pre{white-space:pre-wrap}</style>'
         '<h1>검토 후 시험 실행 보고서</h1><h2>'+e(report['task_name'])+'</h2><p>선택 활동: '+e(report['selected_activity'])+'</p>'
         '<p>사람 시간은 설명용 가정입니다. 실제 사람 수행·절감액·인력 감축을 입증한 보고서가 아닙니다.</p>'
         '<p>저장 시각: '+e(report['created_at'])+' · '+('과거 선택의 시험 이력' if report['historical_selection'] else '현재 선택의 시험')+'</p>'
         '<h3>사람 수행 예시</h3><p>'+e(report['human_scenario']['scenario']['label'])+'</p><p>'+e(report['human_scenario']['scenario']['description'])+'</p>'
-        '<h3>실행 전 평가</h3><p>'+e(report['recommendation']['reason'])+'</p><h3>검토 목적</h3><p>'+e(report['review_note'])+'</p>'
+        +simulation_html+'<h3>실행 전 평가</h3><p>'+e(report['recommendation']['reason'])+'</p><h3>검토 목적</h3><p>'+e(report['review_note'])+'</p>'
         '<table><thead><tr><th>항목</th><th>실행 전 가정·기준</th><th>실행 후 확인</th></tr></thead><tbody>'
         +''.join('<tr>'+''.join('<td>'+e(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table>'
         '<p>프로그램 시간은 사람 활동시간과 다릅니다. 추가 모델 비용이 0이어도 전체 비용이 0이라는 뜻은 아닙니다.</p>'

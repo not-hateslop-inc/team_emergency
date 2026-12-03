@@ -30,6 +30,10 @@ def main():
             stage.get_by_text('사람 수행 예시',exact=True).click()
             page.get_by_role('heading',name='1. 사람이 수행하는 조건부터 선택하세요',exact=True).wait_for(timeout=60000)
             page.locator('label').filter(has_text=label).last.click()
+            expected_cost={'사람 수행이 유리한 가정':'10,600원','자료 처리 대부분을 자동화하는 가정':'1,900원','사람·자동화 협업이 적절한 가정':'5,600원'}[label]
+            page.get_by_text(expected_cost,exact=True).wait_for(timeout=60000)
+            assert page.get_by_text('AI 방식 · 사람 결과 검수(분)',exact=True).count()==1
+            assert page.get_by_text('AI 방식 · 건당 API 비용(원)',exact=True).count()==1
             page.get_by_role('button',name='이 예시로 검토 시작',exact=True).click()
             page.get_by_role('button',name='자동화 가능성 평가하기',exact=True).wait_for(timeout=60000)
             assert count('execution_results')==before['execution_results'] and count('prototypes')==before['prototypes']
@@ -47,7 +51,9 @@ def main():
         assert count('measurement_records')==before['measurement_records']
         with page.expect_download() as download:page.get_by_role('button',name='검토·시험 보고서 내려받기',exact=True).click()
         target=out.parent/'review_first_trial_report.html';download.value.save_as(target)
-        assert '사람 시간은 설명용 가정' in target.read_text(encoding='utf-8')
+        html=target.read_text(encoding='utf-8')
+        assert '사람 시간은 설명용 가정' in html
+        assert '9,400원' in html and '30,000원' in html and 'API 비용' in html
         page.screenshot(path=str(out.parent/'review_first_comparison.png'))
         page.reload();page.get_by_role('button',name='정의된 업무 보기',exact=True).wait_for(timeout=60000)
         task.locator('summary').click();task.get_by_role('button',name='이 업무 검토하기',exact=True).click()
@@ -55,7 +61,7 @@ def main():
         assert count('execution_results')==before['execution_results']+1
         assert not page.locator('[data-testid="stException"]').count() and not errors
         browser.close()
-    result={'scenario_modes':modes,'opening_and_evaluating_does_not_execute':True,'only_one_selected_trial':True,
+    result={'full_assumptions_visible_on_selection':True,'report_preserves_costs':True,'scenario_modes':modes,'opening_and_evaluating_does_not_execute':True,'only_one_selected_trial':True,
         'real_human_measurements_unchanged':True,'reload_does_not_repeat_trial':True,'report_downloaded':str(target),
         'data_collection_in_management_only':True,'page_errors':errors,'paid_calls':0}
     out.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');db.close();print(json.dumps(result,ensure_ascii=False))

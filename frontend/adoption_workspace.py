@@ -6,6 +6,7 @@ from frontend.workspace_navigation import STAGES,task_picker
 from knowledge_engine.automation.repository import Repository
 from knowledge_engine.automation import adoption as flow
 from knowledge_engine.automation import operational as op
+from knowledge_engine.automation import scenario_costs as costs
 
 MODE_LABELS={'HUMAN_ONLY':'사람 수행 우선','MOSTLY_AUTOMATED_ACTIVITY':'자료 처리 대부분 자동화 후보','HUMAN_TOOL_HYBRID':'사람·자동화 협업 후보'}
 
@@ -86,6 +87,21 @@ def render(settings,workspace,page):
     finally:repo.close()
 
 
+def show_simulation(scenario):
+    assumptions=scenario.get('assumptions')
+    if not assumptions:
+        st.info('이 과거 예시는 상세 비용 가정이 없습니다. 사람 수행 예시 단계에서 새로 선택하세요.');return
+    result=costs.calculate(assumptions)
+    st.markdown('**선택한 예시의 설정값 · 모두 가정**')
+    st.caption(scenario['label']+' · '+scenario['description'])
+    st.table(costs.settings_rows(assumptions))
+    st.caption('판단 부담 가정: '+{'high':'높음','medium':'중간','low':'낮음'}[scenario['judgment']])
+    st.markdown('**이 설정으로 계산한 한 건의 비교**')
+    st.table(costs.comparison_rows(result))
+    st.info(costs.conclusion(result))
+    st.caption('인건비 = 사람 활동시간 ÷ 60 × 시간당 인건비. 총비용 = 인건비 + 건당 도구·API·운영비. 모든 금액은 임의의 원화 가정이며 실제 모델 요금·청구액이 아닙니다. 초기 개발·도입·교육 비용과 품질 차이는 포함하지 않습니다. 프로그램 실행시간은 사람 활동시간에 더하지 않습니다.')
+
+
 def scenario_step(repo,workspace,tid,current):
     st.subheader('1. 사람이 수행하는 조건부터 선택하세요')
     st.warning('세 예시는 설명용 가정입니다. 실제 사람 수행 기록·업계 평균이 아니며 실제 절감 성과에 합산하지 않습니다.')
@@ -93,7 +109,9 @@ def scenario_step(repo,workspace,tid,current):
     st.table([{'예시':s['label'],'조건':s['description'],'수동 사람 시간(가정)':str(s['manual_minutes'])+'분',
                '도구 사용 시 사람 준비·검수(가정)':str(s['assisted_minutes'])+'분'} for s in flow.SCENARIOS.values()])
     default=list(flow.SCENARIOS).index(current['payload']['scenario_id']) if current else 0
-    st.radio('사람 수행 예시',list(flow.SCENARIOS),index=default,format_func=lambda k:flow.SCENARIOS[k]['label'],key='human_case_'+tid)
+    selected_case=st.radio('사람 수행 예시',list(flow.SCENARIOS),index=default,format_func=lambda k:flow.SCENARIOS[k]['label'],key='human_case_'+tid)
+    show_simulation(flow.SCENARIOS[selected_case])
+    st.caption('위 설정은 선택 미리보기입니다. 아래 버튼을 눌러야 평가에 사용할 조건으로 저장됩니다.')
     if current:st.caption('현재 저장된 선택: '+current['payload']['scenario']['label'])
     st.button('이 예시로 검토 시작',key='select_human_case',type='primary',on_click=action,args=(repo.settings,'select',workspace,tid))
 
@@ -106,6 +124,7 @@ def assessment_step(repo,workspace,tid,scenario,assessment):
     a=assessment['payload'];recommendation=a['scenario_recommendation']
     st.subheader(MODE_LABELS[recommendation['mode']]);st.write(recommendation['reason'])
     st.caption('시나리오 가정에 따른 검증 전 권고입니다. 실제 도구의 지원 범위가 없으면 자동화 예시를 골라도 실행하지 않습니다.')
+    show_simulation(s)
     st.table([{'항목':'수동 사람 시간','가정':str(s['manual_minutes'])+'분'},
         {'항목':'도구 사용 시 사람 준비·검수','가정':str(s['assisted_minutes'])+'분'},
         {'항목':'가정상 사람 시간 차이','가정':str(s['manual_minutes']-s['assisted_minutes'])+'분'},
@@ -145,6 +164,8 @@ def comparison_step(repo,assessment,decision,trial):
     if not trial:st.info('아직 시험하지 않았습니다. 시험 실행 단계에서 명시적으로 실행하세요.');return
     report=flow.trial_report(repo,trial['id']);c=report['comparison'] or {};e=report['expected_effect']
     if trial['status']!='COMPLETE':st.warning('시험 결과가 미완료·실패 또는 검토 필요 상태입니다. 자동화 성공으로 계산하지 않습니다.')
+    show_simulation(report['human_scenario']['scenario'])
+    st.markdown('**별도로 확인한 실제 시험 결과**')
     st.table([{'항목':'수동 사람 활동시간','실행 전 가정':minute(e['manual_human_seconds']),'실행 후 실측':'미측정'},
         {'항목':'도구 사용 시 사람 활동시간','실행 전 가정':minute(e['assisted_human_seconds']),'실행 후 실측':'미측정'},
         {'항목':'프로그램 실행시간','실행 전 가정':'미측정','실행 후 실측':'미측정' if c.get('ai_seconds') is None else f"{c['ai_seconds']:.2f}초"},
@@ -170,7 +191,8 @@ def company_reports(repo,workspace,tasks):
         by_id={t['id']:t for t in trials}
         identity=st.selectbox('검토·시험 보고서',list(by_id),format_func=lambda k:by_id[k]['created_at']+' · '+by_id[k]['payload']['capability'])
         report=flow.trial_report(repo,identity);st.subheader(report['task_name']);st.write('선택 작업: '+report['selected_activity'])
-        st.info('사람 시간은 세 가지 예시의 가정값입니다. 실제 사람 수행·노동시간·비용 절감·필요 인력은 미측정입니다.')
+        show_simulation(report['human_scenario']['scenario'])
+        st.caption('위 결론은 저장된 가정의 분석입니다. 실제 시험 결과와 함께 보고서에서 확인할 수 있습니다.')
         report_download(repo,by_id[identity],'company_trial_'+identity)
     else:st.info('새 흐름에서 완료된 시험이 없습니다. 업무별 진행에서 예시 선택·평가·검토·시험을 순서대로 진행하세요.')
     previous=op.current_report(repo,workspace)
