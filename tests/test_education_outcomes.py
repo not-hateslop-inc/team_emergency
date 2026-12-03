@@ -132,6 +132,7 @@ def test_original_app_exposes_outcome_and_html_download(report_store,monkeypatch
     save_report(report_store,record['execution_id'],observation['measurement_id'])
     monkeypatch.setattr(ui,'Settings',lambda:report_store.s);monkeypatch.setattr(ui,'read_job',lambda settings:{})
     app=AppTest.from_file('frontend/app.py',default_timeout=30).run()
+    app.button(key='open_education_lab').click().run()
     assert not app.exception
     assert any('교육 자동화 API 비용 원장' in exp.label for exp in app.expander)
     assert any('이번 관측 요약' in value.value for value in app.markdown)

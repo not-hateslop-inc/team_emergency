@@ -80,6 +80,7 @@ def test_existing_streamlit_entrypoint_can_open_all_example_cases(example_store,
         'task_name':{'value':'사내 AI 정기 교육 및 실습 운영','status':'FACT'},'department_name':'교육·지식관리부'}]
     example_store.save_run(state)
     app=AppTest.from_file('frontend/app.py',default_timeout=30).run()
+    app.button(key='open_education_lab').click().run()
     assert not app.exception and any(t.label=='비교 예시' for t in app.tabs)
     app.button(key='edu_seed_examples').click().run()
     assert not app.exception and len(load_examples(example_store))==4

@@ -158,6 +158,9 @@ def test_existing_streamlit_entrypoint_reaches_trial_and_board(saved_store,monke
     state=saved_store.load_run();state['tasks']=[task];saved_store.save_run(state)
     app=AppTest.from_file('frontend/app.py',default_timeout=30).run()
     assert not app.exception
+    assert not app.tabs
+    app.button(key='open_education_lab').click().run()
+    assert not app.exception
     assert any(t.label=='AI 대체 평가' for t in app.tabs)
     app.radio(key='edu_mode').set_value('실제 저장 자료').run()
     app.button(key='edu_execute').click().run()
