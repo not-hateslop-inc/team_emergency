@@ -2,7 +2,7 @@
 
 ## 1. 프로젝트 개요
 - **프로젝트명:** AI 기반 조직·업무 재설계 MVP (가칭: OrgShift AI)
-- **팀원:** 팀원 이름 기입
+- **팀원:** 한예준, 김명준
 - **대상 회사:** 가상 기업 헤이트슬롭
 - **대상 부서:** 교육·지식관리부, 재무·회계부, 운영·기획부
 ![alt text](image-1.png)
@@ -27,11 +27,11 @@
 
 ### 3.1 입력 데이터
 - **교육·지식관리부:** Notion 교육 자료와 세션 기록, GitHub 실습 자료
-![alt text](image-3.png)
+[교육·지식관리부 자료](https://www.notion.so/84d75c7c556282498ed30197762ede99)
 - **재무·회계부:** 회계 문제 문서, 수입·지출 시트
-![alt text](image-4.png)
+[회계 데이터](https://docs.google.com/spreadsheets/d/1Adfyu2guK1JCacHwyz3zZoWtpF5fx_lFcVGc3zjfkOw/edit)
 - **운영·기획부:** 채용·운영 자료, 일정 및 채용 데이터
-![alt text](image-5.png)
+[채용관리 데이터](https://docs.google.com/spreadsheets/d/1SvY1T8lI2o0y9kKcX9pIl3CHLfHVvpg9/edit)
 
 ### 3.2 분석 방법
 업무 기록에서 업무 내용, 반복 여부, 입력 자료와 결과물을 추출한다. 업무별로 **AI 자동화 후보**, **AI 보조 후보**, **사람 판단 필요**로 분류하고, 분류 이유와 원본 근거를 함께 연결한다.
