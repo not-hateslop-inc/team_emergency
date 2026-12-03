@@ -43,12 +43,13 @@ def main():
         from streamlit.testing.v1 import AppTest
         from frontend.automation_workspace import PAGES
         app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'frontend/app.py'),default_timeout=60).run();screens=[]
-        assert {'데이터 수집','정의된 업무 보기','평가 보기','실행 범위 보기','비교 보기'} <= {b.label for b in app.button}
+        assert {'데이터 수집','정의된 업무 보기','이 업무 검토하기'} <= {b.label for b in app.button}
         assert not app.tabs
         for page in PAGES[1:]:
             app.radio(key='company_workspace_page').set_value(page).run()
             assert not app.exception and not app.error,(page,[e.message for e in app.exception],[e.value for e in app.error])
-            assert not app.text_area and not app.text_input and not app.json
+            assert not app.json
+            assert not any('JSON' in w.label or 'Python' in w.label for w in app.text_area)
             screens.append({'page':page,'exceptions':0,'code_inputs':0,'raw_record_widgets':0})
         resources=disk_measurement()
         result={'at':now(),'report_id':report['id'],'results':{k:report['payload'][k] for k in ('task_count','activity_count','decisions',

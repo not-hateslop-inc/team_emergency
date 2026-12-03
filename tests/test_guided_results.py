@@ -132,7 +132,7 @@ def test_workspace_labels_and_screens_need_no_code_or_json_entry(system,monkeypa
     monkeypatch.setenv('SQLITE_PATH',str(repo.settings.path('SQLITE_PATH','')))
     monkeypatch.setenv('DATA_DIR',str(repo.settings.path('DATA_DIR','')))
     app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'frontend/app.py'),default_timeout=30).run()
-    assert {'데이터 수집','정의된 업무 보기','평가 보기','실행 범위 보기','비교 보기'} <= {b.label for b in app.button}
+    assert {'데이터 수집','정의된 업무 보기','이 업무 검토하기'} <= {b.label for b in app.button}
     assert not app.tabs
     assert not any(label[:1].isdigit() for label in PAGES)
     for page in PAGES[1:]:

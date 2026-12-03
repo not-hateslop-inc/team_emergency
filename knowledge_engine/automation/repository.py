@@ -8,7 +8,7 @@ KINDS=('task_snapshots','activity_snapshots','human_baselines','measurement_reco
     'activity_assessments','task_assessments','prototypes','workflow_steps','benchmark_datasets','benchmark_cases',
     'benchmark_runs','execution_results','metric_results','quality_reviews','risk_events','role_capacities',
     'organization_scenarios','scenario_results','audit_events','operational_assessments',
-    'operational_comparisons','transformation_reports')
+    'operational_comparisons','transformation_reports','adoption_decisions','adoption_trials','human_scenarios')
 
 
 def encoded(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,allow_nan=False,separators=(',',':'))
@@ -43,6 +43,7 @@ class Repository:
                 self.db.execute(f"CREATE VIEW IF NOT EXISTS automation_{kind} AS SELECT * FROM extension_records WHERE kind='{kind}'")
             self.db.execute('INSERT OR IGNORE INTO extension_migrations VALUES(1,?)',(now(),))
             self.db.execute('INSERT OR IGNORE INTO extension_migrations VALUES(2,?)',(now(),))
+            self.db.execute('INSERT OR IGNORE INTO extension_migrations VALUES(3,?)',(now(),))
 
     def close(self):self.db.close()
 

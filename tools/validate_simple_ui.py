@@ -12,11 +12,11 @@ def main():
     store=Store(Settings());rid=store.latest();store.run_id=rid;state=store.load_run()
     before=state['usage']['calls'];results=[]
     app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'frontend/app.py'),default_timeout=30).run()
-    assert {'데이터 수집','정의된 업무 보기','평가 보기','실행 범위 보기','비교 보기'} <= {b.label for b in app.button}
+    assert {'데이터 수집','정의된 업무 보기','이 업무 검토하기'} <= {b.label for b in app.button}
     assert not app.tabs
     assert len(app.sidebar.radio)==1 and not app.multiselect and not app.text_area
     next(b for b in app.button if b.label=='정의된 업무 보기').click().run()
-    assert sum(e.label!='개별 활동 실험' for e in app.expander)==len(state['tasks'])
+    assert sum(e.label not in ('개별 활동 실험','자료 관리') for e in app.expander)==len(state['tasks'])
     tables=[m.value for m in app.markdown if '<table class="task-definition">' in m.value]
     assert len(tables)==len(state['tasks']) and all('<th>정의 항목</th><th>업무 내용</th>' in v for v in tables)
     assert all('https://' not in v and 'http://' not in v for v in tables)

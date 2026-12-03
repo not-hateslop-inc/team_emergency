@@ -210,7 +210,7 @@ def verify_output(capability,output,documents,source_ids):
     return {'passed':not errors,'checks':checks,'errors':errors,'scope':'정해진 규칙과 원문 정합성 검사. 최종 의미 판단은 사람 검토'}
 
 
-def run_target(repo,snapshot,assessment_record,target,documents,force=False):
+def run_target(repo,snapshot,assessment_record,target,documents,force=False,request_scope=None):
     settings=policy();cap=settings['capabilities'][target['capability']];spec=Prototype(template='operational:'+target['capability'],
         objective=cap['label']+' — '+snapshot['payload']['task']['task_name']['value'],activity_ids=target['activity_ids'],
         workflow_steps=[{'step_id':'work','tool':cap['tool'],'execution_type':'DETERMINISTIC_CODE',
@@ -224,6 +224,7 @@ def run_target(repo,snapshot,assessment_record,target,documents,force=False):
         inputs={'source_ids':ids};versions={i:documents[i].get('content_hash') for i in ids}
         import uuid
         request='operating-'+signature([prototype['id'],versions,settings['version']])[:24]+('-'+uuid.uuid4().hex[:8] if force else '')
+        if request_scope:request+='-review-'+signature(request_scope)[:16]
         result=execute(repo,prototype['id'],inputs,request)
         output=result['payload']['step_results'].get('work',{})
         # Compare unmasked originals to masked output only for shape; exact quote validation before display uses originals.

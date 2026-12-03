@@ -21,8 +21,7 @@ def main():
         table.wait_for(state='visible',timeout=10000)
         assert table.locator('tbody tr').count()==14
         assert table.locator('a').count()==0
-        assert page.get_by_role('button',name='평가 보기',exact=True,include_hidden=True).count()==summaries.count()
-        assert page.get_by_role('button',name='실행 범위 보기',exact=True,include_hidden=True).count()==summaries.count()
+        assert page.get_by_role('button',name='이 업무 검토하기',exact=True,include_hidden=True).count()==summaries.count()
         page.screenshot(path='outputs/simple_mvp_preview.png',full_page=True)
         atomic_json('outputs/simple_mvp_browser_validation.json',{'at':now(),'table_rows':14,'source_links':0,
             'action_buttons':page.locator('[data-testid="stButton"] button').count(),'task_count':summaries.count(),'page_errors':errors,'company_fetches':0,'paid_calls':0})

@@ -1,0 +1,64 @@
+"""Exercise the review-first journey against an explicitly supplied demo database."""
+import argparse,json,sqlite3,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from playwright.sync_api import sync_playwright
+
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--db',required=True);parser.add_argument('--url',default='http://127.0.0.1:8503');parser.add_argument('--output',default='outputs/review_first_browser_validation.json');args=parser.parse_args()
+    db=sqlite3.connect(Path(args.db).resolve().as_uri()+'?mode=ro',uri=True)
+    def count(kind):return db.execute('SELECT count(*) FROM extension_records WHERE kind=?',(kind,)).fetchone()[0]
+    before={k:count(k) for k in ['execution_results','prototypes','measurement_records']};errors=[];modes=[]
+    out=Path(args.output);out.parent.mkdir(parents=True,exist_ok=True)
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel='msedge',headless=True);page=browser.new_page(viewport={'width':1440,'height':1100},accept_downloads=True)
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(args.url);page.get_by_role('button',name='정의된 업무 보기',exact=True).wait_for(timeout=60000)
+        assert not page.get_by_role('button',name='데이터 수집',exact=True).count()
+        assert count('execution_results')==before['execution_results']
+        task=page.locator('[data-testid="stExpander"]').filter(has=page.locator('summary').filter(has_text='수입·지출 및 지급·정산 기록 관리'))
+        task.locator('summary').click();task.get_by_role('button',name='이 업무 검토하기',exact=True).click()
+        page.get_by_role('heading',name='1. 사람이 수행하는 조건부터 선택하세요',exact=True).wait_for(timeout=60000)
+        stage=page.locator('[data-testid="stRadio"]').filter(has_text='진행 단계')
+        stage.get_by_text('시험 실행',exact=True).click()
+        page.get_by_text('사람 수행 예시를 먼저 선택하세요. 화면을 여는 것만으로 도구를 실행하지 않습니다.',exact=True).wait_for(timeout=60000)
+        assert not page.get_by_role('button',name='선택한 작업 시험 실행',exact=True).count()
+        for label,mode in [('사람 수행이 유리한 가정','사람 수행 우선'),
+                           ('자료 처리 대부분을 자동화하는 가정','자료 처리 대부분 자동화 후보'),
+                           ('사람·자동화 협업이 적절한 가정','사람·자동화 협업 후보')]:
+            stage.get_by_text('사람 수행 예시',exact=True).click()
+            page.get_by_role('heading',name='1. 사람이 수행하는 조건부터 선택하세요',exact=True).wait_for(timeout=60000)
+            page.locator('label').filter(has_text=label).last.click()
+            page.get_by_role('button',name='이 예시로 검토 시작',exact=True).click()
+            page.get_by_role('button',name='자동화 가능성 평가하기',exact=True).wait_for(timeout=60000)
+            assert count('execution_results')==before['execution_results'] and count('prototypes')==before['prototypes']
+            page.get_by_role('button',name='자동화 가능성 평가하기',exact=True).click()
+            page.get_by_role('heading',name=mode,exact=True).wait_for(timeout=90000)
+            assert count('execution_results')==before['execution_results'] and count('prototypes')==before['prototypes']
+            modes.append(mode)
+        page.get_by_text('가정값·위험·사람 검수·선택한 처리 범위를 확인했습니다',exact=True).click()
+        page.get_by_role('button',name='이 작업으로 시험 준비',exact=True).click()
+        page.get_by_role('button',name='선택한 작업 시험 실행',exact=True).wait_for(timeout=60000)
+        assert count('execution_results')==before['execution_results']
+        page.get_by_role('button',name='선택한 작업 시험 실행',exact=True).click()
+        page.get_by_role('heading',name='4. 가정과 실제 시험 결과를 구분해서 비교합니다',exact=True).wait_for(timeout=120000)
+        assert count('execution_results')==before['execution_results']+1
+        assert count('measurement_records')==before['measurement_records']
+        with page.expect_download() as download:page.get_by_role('button',name='검토·시험 보고서 내려받기',exact=True).click()
+        target=out.parent/'review_first_trial_report.html';download.value.save_as(target)
+        assert '사람 시간은 설명용 가정' in target.read_text(encoding='utf-8')
+        page.screenshot(path=str(out.parent/'review_first_comparison.png'))
+        page.reload();page.get_by_role('button',name='정의된 업무 보기',exact=True).wait_for(timeout=60000)
+        task.locator('summary').click();task.get_by_role('button',name='이 업무 검토하기',exact=True).click()
+        page.get_by_role('heading',name='4. 가정과 실제 시험 결과를 구분해서 비교합니다',exact=True).wait_for(timeout=60000)
+        assert count('execution_results')==before['execution_results']+1
+        assert not page.locator('[data-testid="stException"]').count() and not errors
+        browser.close()
+    result={'scenario_modes':modes,'opening_and_evaluating_does_not_execute':True,'only_one_selected_trial':True,
+        'real_human_measurements_unchanged':True,'reload_does_not_repeat_trial':True,'report_downloaded':str(target),
+        'data_collection_in_management_only':True,'page_errors':errors,'paid_calls':0}
+    out.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');db.close();print(json.dumps(result,ensure_ascii=False))
+
+
+if __name__=='__main__':main()

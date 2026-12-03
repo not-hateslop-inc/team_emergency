@@ -63,11 +63,9 @@ def render_tasks(state, store=None):
                 saved=state.get('standard_task_profiles',{}).get(task['task_id'],{})
                 profile=saved.get('result',{}) if saved.get('task_signature')==task_signature(task) else {}
                 st.markdown(table_html(standard_rows(task,profile)),unsafe_allow_html=True)
-                st.caption('이 업무도 같은 평가·실행·비교 화면에서 확인합니다. 실행 범위가 없으면 이유를 표시합니다.')
-                columns=st.columns(3)
-                for col,label,page in zip(columns,['평가 보기','실행 범위 보기','비교 보기'],['자동화 평가','업무 실행','업무 비교']):
-                    with col:st.button(label,key='task_link_'+task['task_id']+'_'+page,on_click=open_task,
-                        args=(task['task_id'],task.get('department_name') or '공통 업무',page),width='stretch')
+                st.caption('사람 수행 예시를 선택한 뒤 자동화 가능성을 평가합니다. 검토 전에는 실행하지 않습니다.')
+                st.button('이 업무 검토하기',key='task_review_'+task['task_id'],on_click=open_task,
+                    args=(task['task_id'],task.get('department_name') or '공통 업무','사람 수행 예시'),width='stretch')
 
 
 def render():
@@ -78,12 +76,18 @@ def render():
     state=None
     if rid:
         store.run_id=rid;state=store.load_run()
+    job=read_job(settings)
     with st.sidebar:
         st.markdown('<div class="brand"><span class="brand-mark"></span>업무 자동화</div><div class="side-sub">평가 · 실행 · 비교</div>',unsafe_allow_html=True)
         page=st.radio('작업 공간',PAGES,key='company_workspace_page',on_change=leave_lab)
+        with st.expander('자료 관리'):
+            st.caption('새 자료 연결·갱신이 필요할 때 사용합니다. 기존 업무 검토에는 수집을 다시 할 필요가 없습니다.')
+            collect=st.button('데이터 수집',key='manage_collection',width='stretch',disabled=job.get('status')=='RUNNING')
         with st.expander('개별 활동 실험'):
             st.caption('특정 활동을 깊게 시험하는 별도 공간입니다. 일반 업무의 실행 가능 여부는 공통 화면에서 확인하세요.')
             st.button('교육 공지 실험실 열기',key='open_education_lab',on_click=open_lab,width='stretch')
+    if collect:
+        start_collection(settings,rid);st.rerun()
     if st.session_state.get('education_lab_open'):
         st.title('교육 공지 실험실')
         st.caption('교육 운영 중 회차별 실습 준비·공지 활동만 다루는 전용 실험입니다. 일반 업무 평가·실행과 별도로 기록합니다.')
@@ -105,15 +109,7 @@ def render():
     st.markdown(f'<div class="cover"><span class="cover-note">A PLACE FOR THE WAY WE WORK</span><img src="data:image/svg+xml;base64,{illustration}" alt="펼쳐진 업무 핸드북과 자라나는 새싹의 손그림" /></div><span class="eyebrow">우리 회사의 일하는 방식</span>',unsafe_allow_html=True)
     st.title('회사 업무')
     st.markdown('<p class="intro">흩어진 자료에서 발견한 일들을, 하나의 핸드북으로.<br>부서별 업무와 수행 과정을 차분히 살펴보세요.</p>',unsafe_allow_html=True)
-    job=read_job(settings)
-    left,right=st.columns(2)
-    with left:
-        collect=st.button('데이터 수집',type='primary',width='stretch',disabled=job.get('status')=='RUNNING')
-    with right:
-        results=st.button('정의된 업무 보기',width='stretch')
-    if collect:
-        job=start_collection(settings,rid);st.rerun()
-    if results:st.session_state['show_tasks']=True
+    if st.button('정의된 업무 보기',width='stretch'):st.session_state['show_tasks']=True
     if job.get('status')=='RUNNING':
         @st.fragment(run_every='3s')
         def progress():

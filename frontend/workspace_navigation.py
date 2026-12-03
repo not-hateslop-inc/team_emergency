@@ -1,18 +1,15 @@
 """Shared task navigation; dedicated experiments stay outside the main workflow."""
 import streamlit as st
 
-PAGES=['업무 핸드북','전환 현황','자동화 평가','업무 실행','업무 비교','기업 분석 보고서']
-PAGE_HELP={
-    '전환 현황':'현재 업무의 전체 현황과 보조 도구 적용 범위를 확인합니다.',
-    '자동화 평가':'선택한 업무에서 프로그램이 맡을 범위와 사람이 유지할 책임을 확인합니다.',
-    '업무 실행':'선택한 업무의 지원 범위를 확인하고 저장 자료로 보조 작업을 실행합니다.',
-    '업무 비교':'같은 처리 범위의 기존 절차와 실제 결과를 비교합니다. 사람 시간 가정은 별도로 켤 수 있습니다.',
-    '기업 분석 보고서':'부서별 역할 분담과 전체 결과를 확인하고 보고서·업무표를 내려받습니다.',
-}
+PAGES=['업무 핸드북','업무별 진행','기업 분석 보고서']
+STAGES=['사람 수행 예시','자동화 평가','시험 실행','비교·보고서']
+PAGE_HELP={'업무별 진행':'사람 수행 조건을 먼저 선택하고 평가·선택 후 시험합니다.',
+    '기업 분석 보고서':'검토한 가정과 실제 시험 결과를 구분해서 보고서를 확인합니다.'}
 
 
 def open_task(task_id,department,page):
-    st.session_state.update(company_workspace_page=page,education_lab_open=False,
+    stage={'자동화 평가':'사람 수행 예시','업무 실행':'시험 실행','업무 비교':'비교·보고서'}.get(page,'사람 수행 예시')
+    st.session_state.update(company_workspace_page='업무별 진행',adoption_stage=stage,education_lab_open=False,
         workspace_task_id=task_id,workspace_department=department,
         _selected_work_task=task_id,_selected_work_department=department)
 

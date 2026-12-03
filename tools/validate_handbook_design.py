@@ -29,8 +29,7 @@ def main():
             table.wait_for(state='visible')
             assert table.locator('tbody tr').count()==14
             assert table.locator('a').count()==0
-            assert page.get_by_role('button',name='평가 보기',exact=True,include_hidden=True).count()==summaries.count()
-            assert page.get_by_role('button',name='실행 범위 보기',exact=True,include_hidden=True).count()==summaries.count()
+            assert page.get_by_role('button',name='이 업무 검토하기',exact=True,include_hidden=True).count()==summaries.count()
             overflow=page.evaluate('document.documentElement.scrollWidth > window.innerWidth')
             assert not overflow,f'{name}: horizontal page overflow'
             if name=='desktop':
