@@ -126,6 +126,7 @@ def test_original_streamlit_entrypoint_can_complete_paired_observation(pilot_con
         'task_name':{'value':'사내 AI 정기 교육 및 실습 운영','status':'FACT'},'department_name':'교육·지식관리부'}]
     store.save_run(state)
     app=AppTest.from_file('frontend/app.py',default_timeout=30).run()
+    app.button(key='open_education_lab').click().run()
     assert not app.exception and any(t.label=='실제 비교 실험' for t in app.tabs)
     app.text_input(key='pilot_participant').set_value('UI 자동화 검증 수행자')
     app.button(key='pilot_create').click().run();assert not app.exception

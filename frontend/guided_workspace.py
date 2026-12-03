@@ -2,12 +2,12 @@
 import json
 import streamlit as st
 from frontend.illustrative_comparison import render_illustration
+from frontend.workspace_navigation import PAGES,PAGE_HELP,task_picker
 from knowledge_engine.automation.repository import Repository,signature
 from knowledge_engine.automation.operational import (complete_company,current_report,assessment_rows,comparison_rows,
     export_report,policy,company_documents,analysis_version)
 from knowledge_engine.automation.workflow import implementation_version
 
-PAGES=['업무 핸드북','전환 현황','자동화 평가','업무 실행','업무 비교','기업 분석 보고서']
 MODE_NAMES={'PARTIAL_AUTOMATION':'일부 활동 자동화','HUMAN_ONLY':'사람 수행 유지',
     'HUMAN_AI_HYBRID':'사람과 프로그램 협업','AI_ONLY':'프로그램 단독 수행'}
 
@@ -42,12 +42,12 @@ def result_table(assessments,comparisons):
 
 def render(settings,workspace,page):
     st.title(page)
-    st.markdown('저장된 회사 자료에서 **평가 → 실행 → 비교 → 최종 보고서**를 자동으로 연결합니다.')
+    st.caption(PAGE_HELP[page])
     if not workspace:st.info('업무 핸드북에서 회사 자료를 먼저 연결하세요.');return
     repo=Repository(settings)
     try:
         report=current_report(repo,workspace)
-        clicked=st.button('전체 분석 실행',type='primary',help='저장된 자료를 사용하며 유효한 실행 결과를 재사용합니다. 새 유료 호출은 발생하지 않습니다.')
+        clicked=st.button('전체 분석 실행',help='저장된 자료의 결과를 갱신합니다. 새 자료 수집이나 유료 모델 호출은 없습니다.') if page=='전환 현황' else False
         if clicked or not is_current(repo,workspace,report):
             with st.spinner('현재 자료로 업무별 판정과 실제 처리 결과를 만들고 있습니다.'):
                 report=produce(repo,workspace)
@@ -58,19 +58,18 @@ def render(settings,workspace,page):
         if page in ('전환 현황','기업 분석 보고서'):
             if page=='전환 현황':overview(repo,report,assessments,comparisons)
             else:company_report(repo,report,assessments,comparisons)
+        elif not assessments:
+            st.info('아직 정의된 업무가 없습니다. 업무 핸드북에서 자료 연결 상태를 확인하세요.')
         else:
-            departments=sorted({a['payload']['department'] for a in assessments})
-            col1,col2=st.columns([1,3])
-            with col1:department=st.selectbox('부서',['전체']+departments)
-            options=[a for a in assessments if department=='전체' or a['payload']['department']==department]
-            with col2:selected=st.selectbox('살펴볼 업무',options,format_func=lambda a:a['payload']['task_name'])
+            selected,options=task_picker(assessments)
             comparison=comparisons[selected['payload']['task_id']]
             if page=='자동화 평가':assessment_view(repo,selected,comparison,options)
             elif page=='업무 실행':execution_view(repo,workspace,selected,comparison)
             else:comparison_view(repo,selected,comparison)
-        st.divider();left,right=st.columns(2)
-        with left:st.download_button('보고서 내려받기',export_report(repo,report,'html'),file_name='기업_AI_전환_분석.html',mime='text/html')
-        with right:st.download_button('전체 업무표 내려받기',export_report(repo,report,'csv'),file_name='업무별_전환_결과.csv',mime='text/csv')
+        if page=='기업 분석 보고서':
+            st.divider();left,right=st.columns(2)
+            with left:st.download_button('보고서 내려받기',export_report(repo,report,'html'),file_name='기업_AI_전환_분석.html',mime='text/html')
+            with right:st.download_button('전체 업무표 내려받기',export_report(repo,report,'csv'),file_name='업무별_전환_결과.csv',mime='text/csv')
     except (ValueError,RuntimeError,PermissionError,OSError,KeyError,TypeError) as exc:
         st.error('처리 도중 문제가 발생했습니다. 기존 결과는 보존되어 있습니다.')
         st.caption(settings.redact(str(exc)))
@@ -120,8 +119,13 @@ def assessment_view(repo,assessment,comparison,options):
 
 def execution_view(repo,workspace,assessment,comparison):
     a=assessment['payload'];c=comparison['payload']
+    if not a['prototype_targets']:
+        st.subheader('현재 실행 가능한 보조 기능 없음');st.info(a['reason'])
+        st.markdown('**사람이 계속 맡을 일**')
+        for item in a['human_remaining']:st.markdown('- '+item)
+        st.caption('업무가 누락된 것이 아닙니다. 현재 자료와 구현된 도구의 범위로는 실행을 지원하지 않습니다.')
+        return
     st.write('선택한 업무에 맞는 자료와 실행 기능을 자동으로 연결했습니다.')
-    if not a['prototype_targets']:st.subheader('사람 수행 유지');st.write(a['reason']);return
     if st.button('이 업무 실행',type='primary'):
         produce(repo,workspace,a['task_id'])
         st.session_state['completed_work_message']=True

@@ -156,6 +156,7 @@ def test_original_streamlit_can_generate_review_and_publish_with_offline_provide
         'task_name':{'value':'사내 AI 정기 교육 및 실습 운영','status':'FACT'},'department_name':'교육·지식관리부'}];store.save_run(state)
     monkeypatch.setattr(ui,'Settings',lambda:store.s);monkeypatch.setattr(ui,'read_job',lambda settings:{})
     app=AppTest.from_file('frontend/app.py',default_timeout=30).run()
+    app.button(key='open_education_lab').click().run()
     assert not app.exception and calls==[]
     app.button(key='llm_generate').click().run()
     assert not app.exception and len(calls)==1

@@ -129,6 +129,7 @@ def test_real_streamlit_entrypoint_can_measure_and_save_conditional_report(repor
     report_store.save_run(state)
     record=execute(report_store,SESSIONS[0],demo=True)
     app=AppTest.from_file('frontend/app.py',default_timeout=30).run()
+    app.button(key='open_education_lab').click().run()
     assert not app.exception
     assert any(t.label=='진행 단계·업무 재설계' for t in app.tabs)
     app.text_input(key='measure_manual_seconds_'+record['execution_id']).set_value('600')

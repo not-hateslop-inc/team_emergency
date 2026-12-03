@@ -47,7 +47,9 @@ def main():
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{port}',wait_until='domcontentloaded')
             page.get_by_role('button',name='정의된 업무 보기',exact=True).wait_for(timeout=60000)
-            page.locator('[data-testid="stExpander"] summary').filter(has_text='사내 AI 정기 교육 및 실습 운영').first.click()
+            page.locator('[data-testid="stSidebar"] [data-testid="stExpander"] summary').filter(has_text='개별 활동 실험').click()
+            page.get_by_role('button',name='교육 공지 실험실 열기',exact=True).click()
+            page.get_by_role('heading',name='교육 공지 실험실',exact=True).wait_for(timeout=60000)
             page.get_by_role('tab',name='실행 기록·비교',exact=True).click()
             for label,value in [
                 ('기존 방식의 사람 활동 시간(초)','600'),
@@ -78,7 +80,9 @@ def main():
             assert not errors and not page.locator('[data-testid="stException"]').count()
             page.reload(wait_until='domcontentloaded')
             page.get_by_role('button',name='정의된 업무 보기',exact=True).wait_for(timeout=60000)
-            page.locator('[data-testid="stExpander"] summary').filter(has_text='사내 AI 정기 교육 및 실습 운영').first.click()
+            page.locator('[data-testid="stSidebar"] [data-testid="stExpander"] summary').filter(has_text='개별 활동 실험').click()
+            page.get_by_role('button',name='교육 공지 실험실 열기',exact=True).click()
+            page.get_by_role('heading',name='교육 공지 실험실',exact=True).wait_for(timeout=60000)
             page.get_by_role('tab',name='조직·비용 효과',exact=True).click()
             page.get_by_role('button',name='비교·재설계 보고서 다운로드',exact=True).wait_for()
             browser.close()
