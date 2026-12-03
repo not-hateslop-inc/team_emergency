@@ -34,11 +34,11 @@ Copy-Item .env.example .env
 
 ## 팀 작업 방법
 
-이 업로드는 기존 `main` 이력 위의 `codex/publish-education-mvp` 작업 브랜치로 준비합니다. 원격 main을 강제로 덮어쓰지 않습니다. 병합 전에는 GitHub의 해당 브랜치를 선택해 확인하거나 다음처럼 내려받습니다.
+현재 후속 기능은 기존 `main` 이력 위의 `codex/faster-task-rerun` 작업 브랜치에서 PR #2로 검토합니다. 교육 MVP의 이전 PR #1과 구분합니다. 원격 main을 강제로 덮어쓰지 않습니다. 병합 전에는 GitHub의 해당 브랜치를 선택해 확인하거나 다음처럼 내려받습니다.
 
 ```powershell
 git fetch origin
-git switch --track origin/codex/publish-education-mvp
+git switch --track origin/codex/faster-task-rerun
 ```
 
 팀 저장소에 쓰기 권한이 있으면 포크 없이 작업 브랜치를 push할 수 있습니다. 쓰기 권한이 없다면 팀의 권한 부여 또는 포크 절차가 필요합니다. 후속 작업은 각자 브랜치에서 커밋하고 main 대상 PR로 검토합니다.

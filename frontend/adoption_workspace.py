@@ -89,6 +89,11 @@ def render(settings,workspace,page):
     finally:repo.close()
 
 
+def reset_planning(tid,case):
+    for key,value in costs.PLAN_PRESETS[case].items():
+        st.session_state['plan_'+tid+'_'+case+'_'+key]=value if key=='monthly_volume' else float(value)
+
+
 def show_simulation(scenario):
     assumptions=scenario.get('assumptions')
     if not assumptions:
@@ -104,6 +109,10 @@ def show_simulation(scenario):
     if scenario.get('planning'):
         analysis=costs.plan_analysis(assumptions,scenario['planning'])
         st.markdown('**월간 경제성·품질 가정 분석**')
+        columns=st.columns(3)
+        columns[0].metric('가정 월간 순효과',f"{analysis['monthly_net_krw']:,.0f}원")
+        columns[1].metric('가정 첫해 순효과',f"{analysis['first_year_net_krw']:,.0f}원")
+        columns[2].metric('가정 투자비 회수', '회수 시점 없음' if analysis['payback_months'] is None else f"{analysis['payback_months']:.2f}개월")
         st.table(costs.planning_rows(scenario['planning']))
         st.table(costs.analysis_rows(analysis))
         st.info(costs.analysis_conclusion(analysis))
@@ -121,6 +130,7 @@ def scenario_step(repo,workspace,tid,current):
     default=list(flow.SCENARIOS).index(current['payload']['scenario_id']) if current else 0
     selected_case=st.radio('사람 수행 예시',list(flow.SCENARIOS),index=default,format_func=lambda k:flow.SCENARIOS[k]['label'],key='human_case_'+tid)
     defaults=(current['payload']['scenario'].get('planning') if current and current['payload']['scenario_id']==selected_case else None) or costs.PLAN_PRESETS[selected_case]
+    st.button('예시 기본값으로 되돌리기',key='reset_planning_'+tid,on_click=reset_planning,args=(tid,selected_case),help='선택한 예시의 월간·품질 입력만 복원합니다. 저장한 검토·실행 이력은 바꾸지 않습니다.')
     with st.expander('월간 경제성·품질 설정 바꾸기',expanded=True):
         st.caption('모두 설명용 가정입니다. 수정 후 아래 ‘이 예시로 검토 시작’을 누르면 함께 저장합니다.')
         planning={}

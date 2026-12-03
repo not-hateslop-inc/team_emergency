@@ -131,3 +131,20 @@ def test_edit_planning_is_saved_and_quality_gates_recommendation(system,monkeypa
     assert a['payload']['scenario_snapshot']['scenario']['planning']['monthly_volume']==40
     assert a['payload']['scenario_recommendation']['mode']=='HUMAN_ONLY'
     assert not repo.list('fixture','execution_results')
+
+
+def test_restore_preset_changes_preview_only_and_keeps_saved_history(system,monkeypatch):
+    repo,_,state=system;tid=state['tasks'][0]['task_id']
+    flow.select_scenario(repo,'fixture',tid,'hybrid',{**flow.SCENARIOS['hybrid']['planning'],'monthly_volume':40})
+    saved=flow.current_scenario(repo,'fixture',tid)
+    app=app_for(repo,monkeypatch);app.button(key='task_review_'+tid).click().run()
+    app.radio(key='adoption_stage').set_value('사람 수행 예시').run()
+    key='plan_'+tid+'_hybrid_monthly_volume'
+    assert app.number_input(key=key).value==40
+    press(app,'예시 기본값으로 되돌리기')
+    assert app.number_input(key=key).value==20
+    assert flow.current_scenario(repo,'fixture',tid)['id']==saved['id']
+    assert flow.current_scenario(repo,'fixture',tid)['payload']['scenario']['planning']['monthly_volume']==40
+    assert not repo.list('fixture','execution_results')
+    assert any(m.label=='가정 월간 순효과' and m.value=='175,800원' for m in app.metric)
+    assert any(m.label=='가정 투자비 회수' and m.value=='0.57개월' for m in app.metric)
