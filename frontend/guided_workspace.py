@@ -1,6 +1,7 @@
 """Business-user workspaces: saved data in, clear decisions and actual work products out."""
 import json
 import streamlit as st
+from frontend.illustrative_comparison import render_illustration
 from knowledge_engine.automation.repository import Repository,signature
 from knowledge_engine.automation.operational import (complete_company,current_report,assessment_rows,comparison_rows,
     export_report,policy,company_documents,analysis_version)
@@ -12,7 +13,7 @@ MODE_NAMES={'PARTIAL_AUTOMATION':'일부 활동 자동화','HUMAN_ONLY':'사람 
 
 
 def produce(repo,workspace,force_task=None):
-    progress=st.progress(0,text='저장된 자료와 업무를 읽고 있습니다.')
+    progress=st.progress(0,text='선택한 업무를 실행하고 변경 없는 다른 결과는 재사용합니다.' if force_task else '저장된 자료와 업무를 읽고 있습니다.')
     def update(i,n,name):progress.progress(i/max(n,1),text=f'{i}/{n}개 업무 처리 · {name}')
     try:return complete_company(repo,workspace,progress=update,force_task_ids={force_task} if force_task else None)
     finally:progress.empty()
@@ -187,6 +188,7 @@ def comparison_view(repo,assessment,comparison):
     with st.expander('시간·금액·인력 수치를 계산에서 제외한 이유'):
         for reason in c['excluded_metrics'].values():st.write(reason)
         st.write('자료 수와 도구 실행시간은 계산했으며, 이를 근거 없는 노동시간 절감률로 환산하지 않았습니다.')
+    render_illustration(a,c)
 
 
 def company_report(repo,report,assessments,comparisons):

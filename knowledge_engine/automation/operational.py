@@ -293,6 +293,29 @@ def current_report(repo,workspace):
     return rows[0] if rows else None
 
 
+def reusable_results(repo,workspace,snapshots,documents,settings):
+    previous=current_report(repo,workspace)
+    if not previous or previous['status']!='COMPLETE':return None
+    p=previous['payload']
+    if (p.get('implementation_version')!=implementation_version() or p.get('analysis_version')!=analysis_version()
+        or p.get('policy_hash')!=signature(settings)
+        or p.get('source_versions')!={i:d.get('content_hash') for i,d in documents.items()}
+        or p.get('source_count')!=repo.db.execute('SELECT count(*) FROM sources WHERE run=?',(workspace,)).fetchone()[0]):return None
+    expected={s['payload']['task']['task_id']:s['id'] for s in snapshots}
+    try:
+        assessments={r['payload']['task_id']:r for r in assessment_rows(repo,previous)}
+        comparisons={r['payload']['task_id']:r for r in comparison_rows(repo,previous)}
+        if set(assessments)!=set(expected) or set(comparisons)!=set(expected):return None
+        for tid,sid in expected.items():
+            a,c=assessments[tid],comparisons[tid]
+            if (a['status']!='COMPLETE' or c['status']!='COMPLETE' or a['snapshot_id']!=sid or c['snapshot_id']!=sid
+                or c['payload']['assessment_id']!=a['id']):return None
+            for e in c['payload']['executions']:
+                if not e['validated'] or repo.get(e['execution_id'])['status']!='SUCCEEDED':return None
+    except (ValueError,KeyError):return None
+    return previous,assessments,comparisons
+
+
 def complete_company(repo,workspace,progress=None,force=False,force_task_ids=None):
     from knowledge_engine.run_lock import RunLock
     lock=RunLock(repo.settings.path('DATA_DIR','./data')/'locks'/('operational_company_'+workspace+'.lock')).acquire()
@@ -302,9 +325,21 @@ def complete_company(repo,workspace,progress=None,force=False,force_task_ids=Non
 
 def _complete_company(repo,workspace,progress=None,force=False,force_task_ids=None):
     start=time.monotonic();settings=policy();snapshots=sync(repo,workspace);documents=company_documents(repo,workspace)
+    forced=set(force_task_ids or ())
+    if forced-{s['payload']['task']['task_id'] for s in snapshots}:raise ValueError('Unknown selected task')
+    reusable=None if force else reusable_results(repo,workspace,snapshots,documents,settings)
+    if reusable and not forced:
+        if progress:progress(len(snapshots),len(snapshots),'변경 없는 저장 결과 확인 완료')
+        return reusable[0]
     assessments=[];comparisons=[];all_executions=[];activities=0
     for index,snapshot in enumerate(snapshots):
         if progress:progress(index,len(snapshots),snapshot['payload']['task']['task_name']['value'])
+        tid=snapshot['payload']['task']['task_id']
+        if reusable and tid not in forced:
+            record=reusable[1][tid];comparison=reusable[2][tid]
+            assessments.append(record);comparisons.append(comparison)
+            activities+=len(record['payload']['activities']);all_executions.extend(comparison['payload']['executions'])
+            continue
         assessment=evaluate_task(repo,snapshot,documents,settings);activities+=len(assessment['activities'])
         record=repo.put('operational_assessments',workspace,assessment,status='COMPLETE',snapshot_id=snapshot['id'],
             key=[snapshot['id'],assessment,implementation_version(),analysis_version()])
